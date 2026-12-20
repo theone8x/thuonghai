@@ -1,59 +1,41 @@
 {
-  "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
   "contentVersion": "1.0.0.0",
   "parameters": {
     "username": {
       "type": "string",
       "defaultValue": "az2lvl402",
-      "minLength": 1,
-      "metadata": {
-        "description": "Username for VPN and SSH"
-      }
+      "minLength": 1
     },
     "password": {
-      "type": "securestring",
-      "defaultValue": "cffh0qycR23ro",
-      "metadata": {
-        "description": "Password for VPN and SSH"
-      }
+      "type": "securestring"
     },
     "image": {
       "type": "string",
-      "allowedValues": [
-        "22_04-lts",
-        "24_04-lts"
-      ],
-      "defaultValue": "22_04-lts",
-      "metadata": {
-        "description": "OS to use. Ubuntu 24.04 or 22.04."
-      }
+      "allowedValues": ["22_04-lts", "24_04-lts"],
+      "defaultValue": "22_04-lts"
     },
     "VMSize": {
       "type": "string",
-      "defaultValue": "Standard_B1ls",
+      "defaultValue": "Standard_B1s",
       "allowedValues": [
         "Standard_B1ls",
         "Standard_B1s",
         "Standard_B1ms",
         "Standard_B2s",
         "Standard_B2ms"
-      ],
-      "metadata": {
-        "description": "The size of the Virtual Machine."
-      }
+      ]
     }
   },
   "variables": {
-    "quote": "'",
     "location": "[resourceGroup().location]",
     "vmName": "vpnserver",
     "virtualNetworkName": "vpnVnet",
     "addressPrefix": "10.0.0.0/16",
     "subnetName": "VPNSubnet",
     "subnetPrefix": "10.0.1.0/24",
-    "apiVersion": "2015-06-15",
-    "storageName": "[concat(uniqueString(resourceGroup().id), 'vpnsa')]",
-    "vhdStorageType": "Standard_LRS",
+    "networkApiVersion": "2023-11-01",
+    "computeApiVersion": "2023-09-01",
     "vnetId": "[resourceId('Microsoft.Network/virtualNetworks', variables('virtualNetworkName'))]",
     "SubnetRef": "[concat(variables('vnetId'), '/subnets/', variables('subnetName'))]",
     "imageReferenceBySKU": {
@@ -69,38 +51,17 @@
         "sku": "24_04-lts",
         "version": "latest"
       }
-    },
-    "installScriptURL": "https://raw.githubusercontent.com/theone8x/thuonghai/master/installtg.sh",
-    "installCommand": "[concat('sh install.sh ')]"
+    }
   },
   "resources": [
     {
-      "type": "Microsoft.Storage/storageAccounts",
-      "name": "[variables('storageName')]",
-      "apiVersion": "2016-01-01",
-      "location": "[variables('location')]",
-      "tags": {
-        "displayName": "StorageAccount"
-      },
-      "properties": {},
-      "sku": {
-        "name": "[variables('vhdStorageType')]"
-      },
-      "kind": "Storage"
-    },
-    {
-      "apiVersion": "[variables('apiVersion')]",
       "type": "Microsoft.Network/virtualNetworks",
+      "apiVersion": "[variables('networkApiVersion')]",
       "name": "[variables('virtualNetworkName')]",
       "location": "[variables('location')]",
-      "tags": {
-        "displayName": "VirtualNetwork"
-      },
       "properties": {
         "addressSpace": {
-          "addressPrefixes": [
-            "[variables('addressPrefix')]"
-          ]
+          "addressPrefixes": ["[variables('addressPrefix')]"]
         },
         "subnets": [
           {
@@ -113,86 +74,10 @@
       }
     },
     {
-      "apiVersion": "[variables('apiVersion')]",
-      "type": "Microsoft.Network/networkInterfaces",
-      "name": "[concat(variables('vmName'), 'nic')]",
-      "location": "[resourceGroup().location]",
-      "tags": {
-        "displayName": "NetworkInterface"
-      },
-      "dependsOn": [
-        "[concat('Microsoft.Network/virtualNetworks/', concat(variables('virtualNetworkName')))]",
-        "[concat('Microsoft.Network/publicIPAddresses/', concat(variables('vmName'), 'pip'))]",
-        "[concat('Microsoft.Network/networkSecurityGroups/', concat(variables('vmName'), 'nsg'))]"
-      ],
-      "properties": {
-        "ipConfigurations": [
-          {
-            "name": "ipconfig1",
-            "properties": {
-              "privateIPAllocationMethod": "Dynamic",
-              "publicIPAddress": {
-                "id": "[resourceId('Microsoft.Network/publicIPAddresses', concat(variables('vmName'), 'pip'))]"
-              },
-              "subnet": {
-                "id": "[variables('subnetRef')]"
-              }
-            }
-          }
-        ],
-        "networkSecurityGroup": {
-          "id": "[resourceId('Microsoft.Network/networkSecurityGroups', concat(variables('vmName'), 'nsg'))]"
-        }
-      }
-    },
-    {
-      "type": "Microsoft.Compute/virtualMachines",
-      "name": "[variables('vmName')]",
-      "apiVersion": "2016-03-30",
-      "location": "[resourceGroup().location]",
-      "tags": {
-        "displayName": "VirtualMachine"
-      },
-      "dependsOn": [
-        "[concat('Microsoft.Network/networkInterfaces/', concat(variables('vmName'), 'nic'))]"
-      ],
-      "properties": {
-        "hardwareProfile": {
-          "vmSize": "[parameters('vmSize')]"
-        },
-        "osProfile": {
-          "computerName": "[variables('vmName')]",
-          "adminUsername": "[parameters('username')]",
-          "adminPassword": "[parameters('password')]"
-        },
-        "storageProfile": {
-          "imageReference": "[variables('imageReferenceBySKU')[parameters('image')]]",
-          "osDisk": {
-            "name": "osdisk",
-            "vhd": {
-              "uri": "[concat(reference(resourceId('Microsoft.Storage/storageAccounts/', variables('storageName'))).primaryEndpoints.blob, 'vmachines/', variables('vmName'), '.vhd')]"
-            },
-            "caching": "ReadWrite",
-            "createOption": "FromImage"
-          }
-        },
-        "networkProfile": {
-          "networkInterfaces": [
-            {
-              "id": "[resourceId('Microsoft.Network/networkInterfaces', concat(variables('vmName'), 'nic'))]"
-            }
-          ]
-        }
-      }
-    },
-    {
       "type": "Microsoft.Network/networkSecurityGroups",
+      "apiVersion": "[variables('networkApiVersion')]",
       "name": "[concat(variables('vmName'), 'nsg')]",
-      "tags": {
-        "displayName": "NetworkSecurityGroup"
-      },
-      "apiVersion": "[variables('apiVersion')]",
-      "location": "[resourceGroup().location]",
+      "location": "[variables('location')]",
       "properties": {
         "securityRules": [
           {
@@ -222,6 +107,19 @@
             }
           },
           {
+            "name": "default-udp-4500",
+            "properties": {
+              "protocol": "Udp",
+              "sourcePortRange": "*",
+              "destinationPortRange": "4500",
+              "sourceAddressPrefix": "*",
+              "destinationAddressPrefix": "*",
+              "access": "Allow",
+              "priority": 2001,
+              "direction": "Inbound"
+            }
+          },
+          {
             "name": "default-udp-51820",
             "properties": {
               "protocol": "Udp",
@@ -246,40 +144,94 @@
               "priority": 2003,
               "direction": "Inbound"
             }
-          },
-          {
-            "name": "default-udp-4500",
-            "properties": {
-              "protocol": "Udp",
-              "sourcePortRange": "*",
-              "destinationPortRange": "4500",
-              "sourceAddressPrefix": "*",
-              "destinationAddressPrefix": "*",
-              "access": "Allow",
-              "priority": 2001,
-              "direction": "Inbound"
-            }
           }
         ]
       }
     },
     {
-      "apiVersion": "[variables('apiVersion')]",
       "type": "Microsoft.Network/publicIPAddresses",
+      "apiVersion": "[variables('networkApiVersion')]",
       "name": "[concat(variables('vmName'), 'pip')]",
-      "location": "[resourceGroup().location]",
-      "tags": {
-        "displayName": "PublicIPAddress"
+      "location": "[variables('location')]",
+      "sku": {
+        "name": "Standard"
       },
       "properties": {
         "publicIPAllocationMethod": "Static"
+      }
+    },
+    {
+      "type": "Microsoft.Network/networkInterfaces",
+      "apiVersion": "[variables('networkApiVersion')]",
+      "name": "[concat(variables('vmName'), 'nic')]",
+      "location": "[variables('location')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworks', variables('virtualNetworkName'))]",
+        "[resourceId('Microsoft.Network/publicIPAddresses', concat(variables('vmName'), 'pip'))]",
+        "[resourceId('Microsoft.Network/networkSecurityGroups', concat(variables('vmName'), 'nsg'))]"
+      ],
+      "properties": {
+        "ipConfigurations": [
+          {
+            "name": "ipconfig1",
+            "properties": {
+              "privateIPAllocationMethod": "Dynamic",
+              "publicIPAddress": {
+                "id": "[resourceId('Microsoft.Network/publicIPAddresses', concat(variables('vmName'), 'pip'))]"
+              },
+              "subnet": {
+                "id": "[variables('SubnetRef')]"
+              }
+            }
+          }
+        ],
+        "networkSecurityGroup": {
+          "id": "[resourceId('Microsoft.Network/networkSecurityGroups', concat(variables('vmName'), 'nsg'))]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Compute/virtualMachines",
+      "apiVersion": "[variables('computeApiVersion')]",
+      "name": "[variables('vmName')]",
+      "location": "[variables('location')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/networkInterfaces', concat(variables('vmName'), 'nic'))]"
+      ],
+      "properties": {
+        "hardwareProfile": {
+          "vmSize": "[parameters('VMSize')]"
+        },
+        "osProfile": {
+          "computerName": "[variables('vmName')]",
+          "adminUsername": "[parameters('username')]",
+          "adminPassword": "[parameters('password')]"
+        },
+        "storageProfile": {
+          "imageReference": "[variables('imageReferenceBySKU')[parameters('image')]]",
+          "osDisk": {
+            "name": "[concat(variables('vmName'), '-osdisk')]",
+            "caching": "ReadWrite",
+            "createOption": "FromImage",
+            "managedDisk": {
+              "storageAccountType": "Standard_LRS"
+            }
+          }
+        },
+        "networkProfile": {
+          "networkInterfaces": [
+            {
+              "id": "[resourceId('Microsoft.Network/networkInterfaces', concat(variables('vmName'), 'nic'))]"
+            }
+          ]
+        }
       }
     }
   ],
   "outputs": {
     "Public IP": {
       "type": "string",
-      "value": "[reference(concat(variables('vmName'), 'pip')).ipAddress]"
+      "value": "[reference(resourceId('Microsoft.Network/publicIPAddresses', concat(variables('vmName'), 'pip'))).ipAddress]"
     }
   }
 }
